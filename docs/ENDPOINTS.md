@@ -14,7 +14,7 @@ Rohantworten liegen lokal unter `data/probe/<env>/` (gitignoriert).
 | Queue je aktivem Agent | `GET /etc/replication/agents.author/<id>/jcr:content.queue.json` | `metaData.queueStatus.isBlocked/isPaused`, `queue[].time` (ältester Eintrag), Länge | 70–90 ms | 0,5–16 KB |
 | Bundles | `GET /system/console/bundles.json` | Feld `s` = `[gesamt, aktiv, fragment, resolved, installed]`; nicht aktiv = `s[3] + s[4]`, Details in `data[]` | 120–175 ms | 122 KB |
 | Heap | `GET /system/console/jmx/java.lang%3Atype%3DMemory` (HTML) | Tabelle: `HeapMemoryUsage` → `max`, `used` | 70–95 ms | 17 KB |
-| Disk | `GET /system/console/jmx/com.adobe.granite%3Aname%3DDISK_USABLE_SPACE%2Ctype%3DMetrics` und `…DISK_TOTAL_SPACE…` (HTML) | Zeile `Value` → Zahl in Byte | 55–65 ms | 13 KB je |
+| Disk | `GET /system/console/jmx/org.apache.sling.healthcheck%3Aname%3DDiskSpaceHealthCheck%2Ctype%3DHealthCheck` (frei) und `…com.adobe.granite%3Aname%3DDISK_TOTAL_SPACE%2Ctype%3DMetrics` (gesamt), beide HTML | frei: Zelle `The usable disk space is <Zahl> MB.` (MB = MiB, × 1048576 = Byte); gesamt: Zeile `Value` in Byte | 55–65 ms | 13–16 KB je |
 | Job-Queues | `GET /system/console/slingevent.json` (HTML trotz Namen) | Zeilen `Queued Jobs`, `Active Jobs`, `Failed Jobs`, `Cancelled Jobs` (Gesamtstatistik) | 70–90 ms | 65–78 KB |
 | Java-Version | `GET /system/console/jmx/java.lang%3Atype%3DRuntime` (HTML) | Zeile `java.version` (System-Properties), z. B. `1.8.0_513` | 205–240 ms | 25 KB |
 | Oak-Version | kein eigener Aufruf: aus `bundles.json` (siehe oben), Bundle `org.apache.jackrabbit.oak-core`, Feld `version` | z. B. `1.22.24` | – | – |
@@ -29,6 +29,7 @@ Rohantworten liegen lokal unter `data/probe/<env>/` (gitignoriert).
 - `/system/health.json`, `/system/health?format=json`: HTTP 404 (Health-Check-Servlet nicht aktiv).
 - `/system/sling/monitoring/mbeans/...` (JSON-Sicht auf JMX): HTTP 404. Heap und Disk deshalb aus dem HTML der JMX-Konsole lesen.
 - `/system/console/healthcheck?tags=systemalive`: führt 0 Checks aus. Health Checks per Konsole auszuführen bringt hier nichts; die Gesundheit wird über eigene Checks bewertet.
+- `DISK_USABLE_SPACE` (JMX Metrics) liefert auf DEV seit dem Upgrade auf AEM 6.5.3 LTS dauerhaft `0` (01.12.2026), auf TEST den echten Wert. Ebenso `com.adobe.granite:type=Repository` → `AvailableDiskSpace` = `0` auf DEV und TEST. Nicht verwenden. Der Health Check `DiskSpaceHealthCheck` meldet auf beiden den echten Wert (DEV 1219717,96 MB frei, TEST 1094793,60 MB, deckt sich mit `DISK_USABLE_SPACE` auf TEST). Sein Status (`WARN` auf TEST) beruht auf dem Verhältnis zur Node-Store-Größe und wird nicht ausgewertet.
 - Publish-Version: `/system/console/status-productinfo.json` und `/system/console/bundles.json` liefern anonym auf Publish HTTP 500 (Fehlerseite), die Login-Seite nennt keine Version, der `Server`-Header nur `Apache`. Die Publish-Version ist anonym nicht lesbar und wird nicht angezeigt (25.11.2026, DEV).
 - `/system/console/jmx` (Übersicht, 840 KB) und `/sites.html/...` (294 KB): zu schwer für den Takt, nicht verwenden.
 - `/etc/workflow/instances.json`: auf TEST 4574 Einträge, 411 KB. Nicht im schnellen Takt. Für hängende Workflows in Task 4 mit `instances.RUNNING.json` bzw. Status-Filter prüfen.

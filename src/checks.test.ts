@@ -21,14 +21,16 @@ const QUEUE = '/etc/replication/agents.author/pub/jcr:content.queue.json';
 const heap = '<td>Attribute Value</td><td>HeapMemoryUsage</td><td>max</td><td>100</td><td>used</td><td>40</td>';
 const val = (n: number): Route => ({ auth: true, body: `<td>Attribute Value</td><td>Value</td><td>${n}</td>` });
 
+const HC_DISK = '/system/console/jmx/org.apache.sling.healthcheck%3Aname%3DDiskSpaceHealthCheck%2Ctype%3DHealthCheck';
+const hcDisk = (mb: string): Route => ({ auth: true, body: `<td>Disk Space</td><td>The usable disk space is ${mb} MB.</td>` });
 const authorRoutes = (blocked = false): Record<string, Route> => ({
   '/libs/granite/core/content/login.html': { body: 'login' },
   [AGENTS]: { auth: true, body: agents },
   [QUEUE]: q(blocked, blocked ? [NOW - 30 * 60000] : []),
   '/system/console/bundles.json': { auth: true, body: '{"s":[10,9,1,0,0],"data":[]}' },
   '/system/console/jmx/java.lang%3Atype%3DMemory': { auth: true, body: heap },
-  '/system/console/jmx/com.adobe.granite%3Aname%3DDISK_USABLE_SPACE%2Ctype%3DMetrics': val(25),
-  '/system/console/jmx/com.adobe.granite%3Aname%3DDISK_TOTAL_SPACE%2Ctype%3DMetrics': val(100),
+  [HC_DISK]: hcDisk('25'),
+  '/system/console/jmx/com.adobe.granite%3Aname%3DDISK_TOTAL_SPACE%2Ctype%3DMetrics': val(100 * 1048576),
   '/system/console/slingevent.json': { auth: true, body: '<td>Queued Jobs</td><td>3</td>' },
   '/content/samples/de.json': { auth: true, body: '{}' },
   '/content/dam/samples.json': { auth: true, body: '{}' },
@@ -118,6 +120,14 @@ test('runSlow: gesunder Zustand', async () => {
     [r.error_page, r.samples_author, r.samples_publish, r.bundles_inactive, r.heap, r.disk, r.jobs_queued],
     [1, 1, 1, 0, 40, 75, 3],
   );
+});
+
+test('runSlow: Disk 0 Byte frei = unbekannt statt 100 %', async () => {
+  const s = await setup({ ...authorRoutes(), [HC_DISK]: hcDisk('0.00') }, publishRoutes);
+  const rs = await runSlow(s.ctx);
+  await s.close();
+  assert.equal(by(rs).disk, null);
+  assert.match(rs.find((x) => x.id === 'disk')?.detail ?? '', /unplausibel/);
 });
 
 test('runSlow: Samples fehlen auf Publish = rot, Fehlerseite roh = rot', async () => {

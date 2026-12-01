@@ -1,12 +1,13 @@
 import { LockedError, retryScope, type AemClient, type AemResponse } from './aem-client.ts';
 import { tcpReach, type Reach } from './reach.ts';
-import { aemVersion, diskPercentUsed, enabledAgents, heapPercent, htmlToCells, inactiveBundles, javaVersion, jmxValue, numberAfter, oakVersion, parseQueue } from './parsers.ts';
+import { aemVersion, diskPercentUsed, enabledAgents, hcUsableBytes, heapPercent, htmlToCells, inactiveBundles, javaVersion, jmxValue, numberAfter, oakVersion, parseQueue } from './parsers.ts';
 import type { CheckResult, Versions } from './types.ts';
 
 /** Seiten für Publish-Prüfungen (siehe docs/ENDPOINTS.md). */
 export const PUBLISH_PAGE = '/content/zv/de.html';
 export const MISSING_PAGE = '/content/zv/de/qa-seite-gibt-es-nicht.html';
-const DISK_USABLE = '/system/console/jmx/com.adobe.granite%3Aname%3DDISK_USABLE_SPACE%2Ctype%3DMetrics';
+// DISK_USABLE_SPACE liefert auf DEV seit AEM 6.5 LTS dauerhaft 0; der Health Check meldet den echten Wert.
+const DISK_USABLE = '/system/console/jmx/org.apache.sling.healthcheck%3Aname%3DDiskSpaceHealthCheck%2Ctype%3DHealthCheck';
 const DISK_TOTAL = '/system/console/jmx/com.adobe.granite%3Aname%3DDISK_TOTAL_SPACE%2Ctype%3DMetrics';
 
 export interface Ctx {
@@ -168,7 +169,11 @@ export async function runSlow(ctx: Ctx): Promise<CheckResult[]> {
     guard(['disk'], at, async () => {
       const u = await authorGet(ctx, DISK_USABLE);
       const t = await authorGet(ctx, DISK_TOTAL);
-      const v = u.res && t.res && ok(u.res) && ok(t.res) ? diskPercentUsed(jmxValue(u.res.body), jmxValue(t.res.body)) : null;
+      const free = u.res && ok(u.res) ? hcUsableBytes(u.res.body) : null;
+      const total = t.res && ok(t.res) ? jmxValue(t.res.body) : null;
+      // 0 Byte frei bei vorhandenem Gesamtplatz ist unplausibel (AEM-Metrik defekt), nie als 100 % anzeigen.
+      if (free === 0 && total !== null && total > 0) return unknown(['disk'], at, 'AEM meldet 0 Byte frei, Wert unplausibel');
+      const v = diskPercentUsed(free, total);
       return [{ id: 'disk', value: v === null ? null : Math.round(v * 10) / 10, detail: v === null ? u.why || t.why || 'unlesbar' : undefined, at }];
     }),
     guard(['jobs_queued'], at, async () => {

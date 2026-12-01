@@ -39,6 +39,15 @@ export function heapPercent(html: string): number | null {
   return (used / max) * 100;
 }
 
+/** Health Check "Disk Space" (JMX-Seite): freier Platz in Byte aus der Meldung `The usable disk space is 1219717.96 MB.` (MB = MiB). */
+export function hcUsableBytes(html: string): number | null {
+  for (const c of htmlToCells(html)) {
+    const m = /^The usable disk space is (\d+(?:\.\d+)?) MB\.$/.exec(c);
+    if (m) return Math.round(Number(m[1]) * 1024 * 1024);
+  }
+  return null;
+}
+
 /** Plattenbelegung in Prozent aus freiem und gesamtem Platz. */
 export function diskPercentUsed(usable: number | null, total: number | null): number | null {
   if (usable === null || total === null || total <= 0) return null;

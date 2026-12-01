@@ -20,6 +20,8 @@ export const TARGETS: ProbeTarget[] = [
   { name: 'sling-mbean-memory-b', host: 'author', auth: true, path: '/system/sling/monitoring/mbeans/java/lang/type/Memory.tidy.json' },
   { name: 'jmx-disk-usable', host: 'author', auth: true, path: '/system/console/jmx/com.adobe.granite%3Aname%3DDISK_USABLE_SPACE%2Ctype%3DMetrics' },
   { name: 'jmx-disk-total', host: 'author', auth: true, path: '/system/console/jmx/com.adobe.granite%3Aname%3DDISK_TOTAL_SPACE%2Ctype%3DMetrics' },
+  { name: 'jmx-repository', host: 'author', auth: true, path: '/system/console/jmx/com.adobe.granite%3Atype%3DRepository' },
+  { name: 'hc-diskspace', host: 'author', auth: true, path: '/system/console/jmx/org.apache.sling.healthcheck%3Aname%3DDiskSpaceHealthCheck%2Ctype%3DHealthCheck' },
   { name: 'hc-console-json', host: 'author', auth: true, path: '/system/console/healthcheck?format=json' },
   { name: 'hc-systemalive', host: 'author', auth: true, path: '/system/console/healthcheck?tags=systemalive' },
   { name: 'slingjobs', host: 'author', auth: true, path: '/system/console/slingevent.json' },

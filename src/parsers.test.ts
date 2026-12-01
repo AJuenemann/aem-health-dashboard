@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aemVersion, diskPercentUsed, javaVersion, oakVersion, enabledAgents, heapPercent, htmlToCells, inactiveBundles, jmxValue, numberAfter, parseQueue } from './parsers.ts';
+import { aemVersion, diskPercentUsed, javaVersion, oakVersion, enabledAgents, hcUsableBytes, heapPercent, htmlToCells, inactiveBundles, jmxValue, numberAfter, parseQueue } from './parsers.ts';
 
 // Ausschnitte nach den aufgezeichneten Antworten (DEV 25.11.2026).
 const HEAP_HTML = `<table><tr><td>Attribute Name</td><td>Attribute Value</td></tr>
@@ -18,6 +18,13 @@ test('htmlToCells: ohne Script, Tags und Leerzellen', () => {
 test('heapPercent: nimmt Heap, nicht NonHeap', () => {
   assert.equal(heapPercent(HEAP_HTML), 50);
   assert.equal(heapPercent('<td>nichts</td>'), null);
+});
+
+test('hcUsableBytes', () => {
+  // Meldung des Health Checks "Disk Space", DEV 01.12.2026 (MB = MiB).
+  assert.equal(hcUsableBytes('<td>Disk Space</td><td>The usable disk space is 1219717.96 MB.</td>'), Math.round(1219717.96 * 1048576));
+  assert.equal(hcUsableBytes('<td>The usable disk space is 0.00 MB.</td>'), 0);
+  assert.equal(hcUsableBytes('<td>anderer Text</td>'), null);
 });
 
 test('jmxValue und diskPercentUsed', () => {
