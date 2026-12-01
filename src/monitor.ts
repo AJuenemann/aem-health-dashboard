@@ -204,7 +204,8 @@ export class Monitor extends EventEmitter {
       const prev = env.results.get(r.id);
       const miss = e.status === 'unknown' ? (env.misses.get(r.id) ?? 0) + 1 : 0;
       env.misses.set(r.id, miss);
-      const hold = miss === 1 && prev && prev.status !== 'unknown' && !env.ctx.author.locked;
+      // Kein Halten bei Sperre oder getrenntem Netz: dann wurde nicht gemessen, ein alter grüner Wert wäre irreführend.
+      const hold = miss === 1 && prev && prev.status !== 'unknown' && !env.ctx.author.locked && !env.ctx.netDown;
       const shown: Evaluated = hold
         ? { ...prev, held: true, retried: r.retried, detail: r.detail, retries1h: times.length || undefined }
         : { ...e, held: undefined, retries1h: times.length || undefined };

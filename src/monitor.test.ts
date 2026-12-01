@@ -44,8 +44,15 @@ test('VPN: nach Wiederverbindung meldet der nächste Lauf wieder Werte (ohne Neu
     reach: async () => (up ? { ok: true, ms: 1 } : { ok: false, ms: 1, error: 'Timeout' }),
   }));
   const val = (id: string) => m.state()[0]!.checks.find((c) => c.def.id === id)!.value;
+  const chk = (id: string) => m.state()[0]!.checks.find((c) => c.def.id === id)!;
+  up = true;
   await m.runOnce();
-  assert.deepEqual([val('vpn'), val('author_up')], [0, null]);
+  assert.equal(chk('author_up').status, 'ok');
+  // Netz getrennt: kein Halten des alten grünen Werts, sofort unbekannt.
+  up = false;
+  await m.runOnce();
+  assert.deepEqual([val('vpn'), val('author_up'), chk('author_up').status, chk('author_up').held], [0, null, 'unknown', undefined]);
+  assert.deepEqual([chk('heap').status, chk('heap').held], ['unknown', undefined]);
   up = true;
   assert.equal((await m.refreshAll())?.ran, true);
   assert.deepEqual([val('vpn'), val('author_up')], [1, 1]);
